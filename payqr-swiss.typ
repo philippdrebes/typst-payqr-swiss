@@ -265,7 +265,10 @@
   qr-data += "\n\n\n\n\n\n\n"
   
   // Amount and Currency
-  qr-data += format-currency(amount, separator: "") + "\n" + currency + "\n"
+  // A bill without an amount leaves the Amt line empty (optional element, chapter 4.2.2).
+  // "0.00" would turn it into a "DO NOT USE FOR PAYMENT" notification (chapter 4.4).
+  let qr-amount = if amount == 0 { "" } else { format-currency(amount, separator: "") }
+  qr-data += qr-amount + "\n" + currency + "\n"
   
   // Ultimate Debtor fields
   if debtor-name != "" {
