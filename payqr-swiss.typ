@@ -1,5 +1,7 @@
 #import "@preview/tiaoma:0.3.0": qrcode
 
+// `not-for-payment` is the official text of table 10 in chapter 4.4 of the guidelines. Do not take it from
+// Annex C, where version 2.4 swaps the French and Italian texts.
 #let languages = (
   de: (
     payment-part: "Zahlteil",
@@ -12,7 +14,8 @@
     currency: "Währung",
     amount: "Betrag",
     acceptance-point: "Annahmestelle",
-    separate-before-paying: "Vor der Einzahlung abzutrennen"
+    separate-before-paying: "Vor der Einzahlung abzutrennen",
+    not-for-payment: "NICHT ZUR ZAHLUNG VERWENDEN"
   ),
   fr: (
     payment-part: "Section paiement",
@@ -25,7 +28,8 @@
     currency: "Monnaie",
     amount: "Montant",
     acceptance-point: "Point de dépôt",
-    separate-before-paying: "A détacher avant le versement"
+    separate-before-paying: "A détacher avant le versement",
+    not-for-payment: "NE PAS UTILISER POUR LE PAIEMENT"
   ),
   it: (
     payment-part: "Sezione pagamento",
@@ -38,7 +42,8 @@
     currency: "Valuta",
     amount: "Importo",
     acceptance-point: "Punto di accettazione",
-    separate-before-paying: "Da staccare prima del versamento"
+    separate-before-paying: "Da staccare prima del versamento",
+    not-for-payment: "NON UTILIZZARE PER IL PAGAMENTO"
   ),
   en: (
     payment-part: "Payment part",
@@ -51,7 +56,8 @@
     currency: "Currency",
     amount: "Amount",
     acceptance-point: "Acceptance point",
-    separate-before-paying: "Separate before paying in"
+    separate-before-paying: "Separate before paying in",
+    not-for-payment: "DO NOT USE FOR PAYMENT"
   ),
   rm: (
     payment-part: "Part da pajament",
@@ -64,7 +70,8 @@
     currency: "Valuta",
     amount: "Import",
     acceptance-point: "Post da recepziun",
-    separate-before-paying: "Da distatgar avant che pajar"
+    separate-before-paying: "Da distatgar avant che pajar",
+    not-for-payment: "BETG DUVRAR PER IL PAJAMENT"
   )
 )
 #let scissors = image("./assets/scissors.svg", width: 1em, alt: "scissors")
@@ -197,11 +204,12 @@
   billing-info: none,
   print-billing-info: true,  // print billing-info under "Additional information" on the payment part
   allow-eur-qr-reference: false,  // true: accept a QR reference (QRR) in EUR as Version 2.3 did; transitional, valid until November 2027
+  not-for-payment: false,  // true: "DO NOT USE FOR PAYMENT" notification, with the amount 0.00 and the official text
   language: auto,  // auto (use text.lang with fallback to de), de, fr, it, rm, or en
   standalone: false,  // false: floating element (default), true: force new page
   font: "auto"  // "auto": use spec-compliant fonts, "page": inherit from page, or specify font name
 ) = context {
-  // If amount = 0 then it's a bill with a blank field for the amount
+  // If amount = 0 then it's a bill with a blank field for the amount, unless not-for-payment is set
   if (amount < 0.01 or amount > 999999999.99) and amount != 0 {
     panic("Amount must be between 0.01 and 999999999.99")
   }
@@ -228,6 +236,23 @@
   let has-billing-info = billing-info != none and billing-info != ""
   let billing-info-shown = print-billing-info and has-billing-info
   let reference-shown = reference != none and remove-whitespaces(reference) != ""
+
+  // A "DO NOT USE FOR PAYMENT" notification has the amount 0.00 and exactly the official text as additional
+  // information, in the QR code and in print (chapter 4.4)
+  if not-for-payment {
+    if amount != 0 {
+      panic("amount cannot be combined with not-for-payment: the amount of a \"DO NOT USE FOR PAYMENT\" bill is always 0.00")
+    }
+    if additional-info-shown {
+      panic("additional-info cannot be combined with not-for-payment: it must contain exactly the official text, which is set automatically")
+    }
+    if billing-info-shown {
+      panic("billing-info cannot be printed on a \"DO NOT USE FOR PAYMENT\" bill: pass print-billing-info: false to keep it in the QR code only")
+    }
+  }
+  let additional-info = if not-for-payment { lang.not-for-payment } else { additional-info }
+  let additional-info-shown = additional-info-shown or not-for-payment
+  let amount-blank = amount == 0 and not not-for-payment
 
   let compliant-fonts = (
      "arial", "frutiger", "helvetica", "liberation sans"
@@ -267,7 +292,7 @@
   // Amount and Currency
   // A bill without an amount leaves the Amt line empty (optional element, chapter 4.2.2).
   // "0.00" would turn it into a "DO NOT USE FOR PAYMENT" notification (chapter 4.4).
-  let qr-amount = if amount == 0 { "" } else { format-currency(amount, separator: "") }
+  let qr-amount = if amount-blank { "" } else { format-currency(amount, separator: "") }
   qr-data += qr-amount + "\n" + currency + "\n"
   
   // Ultimate Debtor fields
@@ -385,12 +410,12 @@
             #v(14mm)
             
             #grid(
-              columns: if amount == 0 { (13mm, auto) } else { (26mm, 26mm) },
+              columns: if amount-blank { (13mm, auto) } else { (26mm, 26mm) },
               rows: 3mm,
               text(weight: "bold", size: 6pt)[#lang.currency],
               text(weight: "bold", size: 6pt)[#lang.amount],
               text(size: 8pt)[#currency],
-              if amount == 0 {
+              if amount-blank {
                 place(
                   dx: 9mm,
                   dy: -3mm,
@@ -450,7 +475,7 @@
                       ),
 
                       v(5mm),
-                      if amount == 0 {
+                      if amount-blank {
                         grid(
                           // The blank field is 40mm wide and starts 9mm into the
                           // 51mm payment part section, leaving room for the

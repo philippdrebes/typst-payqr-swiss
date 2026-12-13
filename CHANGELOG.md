@@ -6,6 +6,7 @@
 
 - **Romansh (`rm`)** as a bill language, with the headings from Version 2.4 of the Swiss Implementation Guidelines (chapter 3.2, Annex C). `language: auto` picks it up from `#set text(lang: "rm")`
 - New `allow-eur-qr-reference` parameter (default `false`) to keep generating QR-bills in EUR with a QR reference during the transition to Version 2.4. Version 2.3 remains valid until November 2027; the parameter will be removed in a release after that date
+- New `not-for-payment` parameter (default `false`) to create a "DO NOT USE FOR PAYMENT" notification (chapter 4.4 of the Swiss Implementation Guidelines). It sets the amount to `0.00` and the additional information to the official text in the language of the bill, both in print and in the QR code. It cannot be combined with `amount` or `additional-info`, and `billing-info` requires `print-billing-info: false`
 
 ### Changed
 

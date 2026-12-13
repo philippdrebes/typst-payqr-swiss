@@ -83,7 +83,7 @@ The default language is the current text language (via `#set text(lang: "..."` a
 | `creditor-postal-code` | Postal code of the creditor                      | Yes         |
 | `creditor-city`        | City of the creditor                             | Yes         |
 | `creditor-country`     | Country code of the creditor (CH or LI)          | Yes         |
-| `amount`               | Payment amount                                   | No          |
+| `amount`               | Payment amount, omit for a blank amount field    | No          |
 | `currency`             | Currency code (CHF or EUR)                       | Yes         |
 | `debtor-name`          | Name of the debtor                               | No          |
 | `debtor-street`        | Street of the debtor                             | No          |
@@ -97,6 +97,7 @@ The default language is the current text language (via `#set text(lang: "..."` a
 | `billing-info`         | Structured billing information                   | No          |
 | `print-billing-info`   | Print `billing-info` on the payment part         | No (true)   |
 | `allow-eur-qr-reference` | Accept `QRR` in EUR (Version 2.3, until Nov 2027) | No (false) |
+| `not-for-payment`      | Create a "DO NOT USE FOR PAYMENT" notification   | No (false)  |
 | `language`             | Language code (auto, de, fr, it, rm, en)         | No (auto)   |
 | `standalone`           | Layout mode (false: floating, true: new page)    | No (false)  |
 | `font`                 | Font configuration (auto, page, or font name)    | No (auto)   |
@@ -148,6 +149,23 @@ Set `print-billing-info: false` to keep `billing-info` in the QR code only:
   print-billing-info: false,
 )
 ```
+
+## Bills Without an Amount and Notifications
+
+The guidelines distinguish two kinds of bills that have no amount to pay:
+
+- **The debtor chooses the amount**, for example for a donation. Omit `amount` (or pass `0`): the bill shows a blank amount field, and the amount is left empty in the QR code.
+- **Nothing has to be paid**, for example for the copy of an invoice that is settled by someone else. Pass `not-for-payment: true` to create a "DO NOT USE FOR PAYMENT" notification (chapter 4.4): the amount is `0.00` and the additional information is the official text in the language of the bill, both in print and in the QR code.
+
+```typst
+#swiss-qr-bill(
+  // ... other parameters, without amount and additional-info
+  language: "en",
+  not-for-payment: true,  // Prints "DO NOT USE FOR PAYMENT" and the amount 0.00
+)
+```
+
+The guidelines require exactly this amount and this text, so `not-for-payment` cannot be combined with `amount` or `additional-info`. `billing-info` would be printed below the official text, so it needs `print-billing-info: false`, which keeps it in the QR code only.
 
 ## Layout Modes
 
