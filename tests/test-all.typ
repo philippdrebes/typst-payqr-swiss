@@ -1,9 +1,18 @@
 #import "../payqr-swiss.typ": swiss-qr-bill
+#import "checks.typ": check-bill
+
+// The official sample bills: `data` has the content of their QR codes and `muster` their images.
+// Nr. 1 to 46 are the sample bills of SIX, with their numbers. Nr. 49 is not one of them: it is the
+// "DO NOT USE FOR PAYMENT" bill of figure 12 in chapter 4.4 of the Swiss Implementation Guidelines
+// (Version 2.4), with the data decoded from its QR code.
 
 #set page(paper: "a4", margin: 2.5cm)
 
 // Function to convert QR data lines to swiss-qr-bill parameters
 #let data-to-params(lines) = {
+  // The amount 0.00 is reserved for "DO NOT USE FOR PAYMENT" bills, which set their additional info themselves
+  let not-for-payment = lines.at(18, default: "") == "0.00"
+
   let params = (
     account: lines.at(3, default: ""),  // Field 4: Account/IBAN
     creditor-name: lines.at(5, default: ""),  // Field 6: Creditor name
@@ -22,14 +31,19 @@
     debtor-country: lines.at(26, default: "CH"),  // Field 27: Debtor country
     reference-type: lines.at(27, default: "NON"),  // Field 28: Reference type
     reference: if lines.at(28, default: "") != "" { lines.at(28) } else { none },  // Field 29: Reference
-    additional-info: if lines.at(29, default: "") != "" { lines.at(29) } else { none },  // Field 30: Additional info
+    additional-info: if lines.at(29, default: "") != "" and not not-for-payment { lines.at(29) } else { none },  // Field 30: Additional info
     billing-info: if lines.at(31, default: "") != "" { lines.at(31) } else { none },  // Field 32: Billing info
+    not-for-payment: not-for-payment,
     language: "en",
     standalone: false
   )
 
   return params
 }
+
+// The package cannot reproduce the QR code of a sample that uses a combined address (type K, no longer
+// allowed) or an alternative procedure (field 33, not supported)
+#let is-reproducible(lines) = lines.at(4) == "S" and lines.at(32, default: "") == ""
 
 // List of test cases
 #let test-cases = (
@@ -50,7 +64,8 @@
   "Nr. 37 Datenschema englisch.txt",
   "Nr. 38 Datenschema englisch.txt",
   "Nr. 45 Datenschema englisch.txt",
-  "Nr. 46 Datenschema englisch.txt"
+  "Nr. 46 Datenschema englisch.txt",
+  "Nr. 49 Datenschema englisch.txt"
 )
 
 
@@ -64,7 +79,7 @@
     #v(5mm)
 
     // Read and parse the data file
-    #let file-content = read("data/" + test-file)
+    #let file-content = read("data/" + test-file).replace("\r\n", "\n")
     #let lines = file-content.split("\n").map(l => l.split("→").at(1, default: l).trim())
     #let params = data-to-params(lines)
 
@@ -78,6 +93,8 @@
       Reference: #params.reference-type - #params.reference \
       Additional Info: #params.additional-info \
       Billing Info: #params.billing-info \
+      Not for payment: #params.not-for-payment \
+      QR code: #if is-reproducible(lines) [checked against the data file] else [not checked, the sample cannot be reproduced] \
     ]
     #v(5mm)
 
@@ -102,9 +119,16 @@
         reference: params.reference,
         additional-info: params.additional-info,
         billing-info: params.billing-info,
+        not-for-payment: params.not-for-payment,
         language: params.language,
       )
   ]
+
+    #check-bill(
+      "Nr. " + test-number,
+      payload: if is-reproducible(lines) { file-content },
+      blank-amount: lines.at(18) == "",
+    )
 ]
 
 }
